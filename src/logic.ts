@@ -405,8 +405,9 @@ export function datesOfMonth(year: number, month: number): Date[] {
  *     <= 2h: Normal = val, Bonus = 0
  *     > 2h: Normal = 2, Bonus = val - 2 (VD: 2.5h -> Bonus 0.5; 3h -> Bonus 1; 3.5h -> Bonus 1.5)
  * - Thứ 7 (colIndex = 1 / 200%):
- *     <= 4h: Normal = val, Bonus = 0
- *     4h < val <= 8.67h: Normal = 4, Bonus = val - 4 (VD: 8.67h -> Normal 4, Bonus 4.67)
+ *     <= 4h: Normal = val, Bonus = 0 (VD: 4h -> Normal 4, Bonus 0)
+ *     = 4.17h (ca sáng 8h-12h10): Normal = 0, Bonus = 4.17
+ *     4h < val <= 8.67h (khác 4.17h): Normal = 4, Bonus = val - 4 (VD: 8.67h -> Normal 4, Bonus 4.67)
  *     > 8.67h: Ban ngày (Normal 4, Bonus 4.67), Ban tối (nếu over > 2 thì Normal += over - 0.5, Bonus += 0.5, ngược lại Normal += over)
  *              (VD: 11.17h -> Normal 6, Bonus 5.17)
  * - Chủ nhật / Lễ (colIndex = 2 / 300%):
@@ -432,6 +433,9 @@ export function splitOvertime(val: number, colIndex: number = 0, isSunday: boole
   if (colIndex === 1) {
     if (val <= 4) {
       return { normal: val, bonus: 0 };
+    }
+    if (Math.abs(val - 4.17) < 1e-9) {
+      return { normal: 0, bonus: 4.17 };
     }
     if (val <= 8.67) {
       return {

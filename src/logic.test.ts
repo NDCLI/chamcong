@@ -236,6 +236,16 @@ describe('logic.ts', () => {
       expect(splitOvertime(3.5, 0)).toEqual({ normal: 2, bonus: 1.5 })
     })
 
+    // Thứ 7: 4h (ca chiều) -> Normal: 4, Bonus: 0
+    it('Thứ 7 4h -> Normal: 4, Bonus: 0', () => {
+      expect(splitOvertime(4, 1)).toEqual({ normal: 4, bonus: 0 })
+    })
+
+    // Thứ 7: 08:00-12:10 (4.17h, ca sáng) -> Normal: 0, Bonus: 4.17
+    it('Thứ 7 08:00-12:10 (4.17h) -> Normal: 0, Bonus: 4.17', () => {
+      expect(splitOvertime(4.17, 1)).toEqual({ normal: 0, bonus: 4.17 })
+    })
+
     // Thứ 7: 08:00-17:30 (8.67h) -> Normal: 4, Bonus: 4.67
     it('Row 7: Thứ 7 08:00-17:30 (8.67h) -> Normal: 4, Bonus: 4.67', () => {
       expect(splitOvertime(8.67, 1)).toEqual({ normal: 4, bonus: 4.67 })
