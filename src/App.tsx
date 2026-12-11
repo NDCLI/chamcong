@@ -1026,18 +1026,8 @@ function App() {
                       : `Còn ${annualOt.remaining}h`}
                   </span>
                 </div>
-                <div
-                  className="annual-ot-bar"
-                  role="progressbar"
-                  aria-valuenow={annualOt.total}
-                  aria-valuemin={0}
-                  aria-valuemax={annualOt.max}
-                >
-                  <div className="annual-ot-bar-fill" style={{ width: `${annualOt.percent}%` }} />
-                </div>
                 <div className="annual-ot-meta">
                   <span>OT chính (không tính bonus)</span>
-                  <span>{annualOt.percent}%</span>
                 </div>
                 {annualOt.total > 0 && (
                   <div className="annual-ot-breakdown">
