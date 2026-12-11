@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import type { User } from 'firebase/auth'
 import './App.css'
-import { calc, fmt, pf, datesOfMonth, defaultConfig, getPayrollPeriod, isTet, isLunarHoliday, splitOvertime } from './logic'
+import { calc, fmt, pf, datesOfMonth, defaultConfig, getPayrollPeriod, isTet, isLunarHoliday, splitOvertime, calcAnnualNormalOtHours } from './logic'
 import type { AppData, AppSettings, Allowance, SyncStatus } from './types'
 import { DEFAULT_SETTINGS, WEEKDAYS } from './constants'
 import { storageDataKey, storageSyncKey, getLocalDateStr } from './storage'
@@ -34,7 +34,7 @@ import {
   Plus, Minus, CheckCircle, XCircle, AlertTriangle,
   Lock, KeyRound, DollarSign, Gift, CalendarDays,
   Upload, Download, ChevronLeft, ChevronRight, ChevronDown,
-  Sun, Moon
+  Sun, Moon, Timer
 } from 'lucide-react'
 
 const isSundayIso = (dateIso: string) => new Date(`${dateIso}T00:00:00`).getDay() === 0;
@@ -773,6 +773,7 @@ function App() {
     const todayIso = getLocalDateStr(new Date());
     const totalNormalOtHours = Math.round((h150 + h200 + h300) * 100) / 100;
     const totalBonusOtHours = Math.round((hBonus150 + hBonus200 + hBonus300) * 100) / 100;
+    const annualOt = calcAnnualNormalOtHours(data.months, data.year);
     const hourlyRate = data.lcb / customConfig.rates.gio_chuan;
     const ot150Pay = Math.round(hourlyRate * h150 * 1.5);
     const ot200Pay = Math.round(hourlyRate * h200 * 2);
@@ -1007,6 +1008,44 @@ function App() {
                     className="other-input"
                   />
                 </div>
+              </div>
+
+              <div
+                className={`breakdown-card annual-ot ${annualOt.isOverLimit ? 'over-limit' : annualOt.isNearLimit ? 'near-limit' : ''}`}
+                aria-label={`Tổng giờ tăng ca chính năm ${data.year}: ${annualOt.total} trên ${annualOt.max} giờ`}
+              >
+                <h3><Timer size={14} strokeWidth={2.5} /> TĂNG CA NĂM {data.year}</h3>
+                <div className="annual-ot-header">
+                  <span className="annual-ot-value">
+                    <strong>{annualOt.total}h</strong>
+                    <small> / {annualOt.max}h</small>
+                  </span>
+                  <span className={`annual-ot-status ${annualOt.isOverLimit ? 'over' : annualOt.isNearLimit ? 'near' : ''}`}>
+                    {annualOt.isOverLimit
+                      ? `Vượt ${annualOt.exceeded}h`
+                      : `Còn ${annualOt.remaining}h`}
+                  </span>
+                </div>
+                <div
+                  className="annual-ot-bar"
+                  role="progressbar"
+                  aria-valuenow={annualOt.total}
+                  aria-valuemin={0}
+                  aria-valuemax={annualOt.max}
+                >
+                  <div className="annual-ot-bar-fill" style={{ width: `${annualOt.percent}%` }} />
+                </div>
+                <div className="annual-ot-meta">
+                  <span>OT chính (không tính bonus)</span>
+                  <span>{annualOt.percent}%</span>
+                </div>
+                {annualOt.total > 0 && (
+                  <div className="annual-ot-breakdown">
+                    <span>150%: {annualOt.h150}h</span>
+                    <span>200%: {annualOt.h200}h</span>
+                    <span>300%: {annualOt.h300}h</span>
+                  </div>
+                )}
               </div>
 
               <div className="breakdown-card deductions">

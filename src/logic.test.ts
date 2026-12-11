@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { calc, fmt, pf, datesOfMonth, defaultConfig, getPayrollPeriod, isHoliday, isTet, isLunarHoliday, shiftPayrollPeriod, splitOvertime } from './logic'
+import { calc, fmt, pf, datesOfMonth, defaultConfig, getPayrollPeriod, isHoliday, isTet, isLunarHoliday, shiftPayrollPeriod, splitOvertime, calcAnnualNormalOtHours, MAX_ANNUAL_OT_HOURS } from './logic'
 
 describe('logic.ts', () => {
   describe('fmt - Format currency', () => {
@@ -269,6 +269,89 @@ describe('logic.ts', () => {
     // Chủ nhật: 08:00-20:00 (11.17h) -> Normal: 10.67, Bonus: 0.5
     it('Row 10: Chủ nhật 08:00-20:00 (11.17h) -> Normal: 10.67, Bonus: 0.5', () => {
       expect(splitOvertime(11.17, 2, true)).toEqual({ normal: 10.67, bonus: 0.5 })
+    })
+  })
+
+  describe('calcAnnualNormalOtHours - Annual normal OT summary (max 300h/year, excluding bonus)', () => {
+    it('sums only normal OT hours across months in the target year and excludes bonus hours', () => {
+      const months = {
+        '2026-01': {
+          other: 0,
+          ot: {
+            // Weekday 150%: 3.5h -> normal 2h, bonus 1.5h
+            '2026-01-05': [3.5, 0, 0, 1.5],
+            // Saturday 200%: 4.17h -> normal 0h, bonus 4.17h
+            '2026-01-10': [0, 4.17, 0, 4.17],
+            // Saturday 200%: 8.67h -> normal 4h, bonus 4.67h
+            '2026-01-17': [0, 8.67, 0, 4.67],
+          }
+        },
+        '2026-02': {
+          other: 0,
+          ot: {
+            // Sunday 2026-02-01, 300%: 11.17h -> normal 10.67h, bonus 0.5h
+            '2026-02-01': [0, 0, 11.17, 0.5],
+            // Non-Sunday 300%: 3h -> normal 2h, bonus 1h
+            '2026-02-17': [0, 0, 3, 1],
+          }
+        },
+        // Different year should be ignored
+        '2025-12': {
+          other: 0,
+          ot: {
+            '2025-12-01': [2, 0, 0, 0],
+          }
+        }
+      }
+
+      const summary = calcAnnualNormalOtHours(months, 2026)
+      expect(summary.max).toBe(MAX_ANNUAL_OT_HOURS)
+      expect(summary.h150).toBe(2)
+      expect(summary.h200).toBe(4)
+      expect(summary.h300).toBe(12.67)
+      expect(summary.total).toBe(18.67)
+      expect(summary.remaining).toBe(281.33)
+      expect(summary.exceeded).toBe(0)
+      expect(summary.isNearLimit).toBe(false)
+      expect(summary.isOverLimit).toBe(false)
+    })
+
+    it('flags nearLimit and overLimit around 300h cap', () => {
+      const summaryNear = calcAnnualNormalOtHours(
+        {
+          '2026-01': {
+            other: 0,
+            ot: {
+              '2026-01-04': [0, 0, 8.67, 0], // Sunday -> 8.67h
+            }
+          }
+        },
+        2026,
+        10
+      )
+      expect(summaryNear.isNearLimit).toBe(true)
+      expect(summaryNear.isOverLimit).toBe(false)
+      expect(summaryNear.remaining).toBe(1.33)
+
+      const summaryOver = calcAnnualNormalOtHours(
+        {
+          '2026-01': {
+            other: 0,
+            ot: {
+              '2026-01-04': [0, 0, 8.67, 0], // Sunday -> 8.67h
+              '2026-01-05': [2, 0, 0, 0],    // Weekday -> 2h
+            }
+          }
+        },
+        2026,
+        10
+      )
+      expect(summaryOver.total).toBe(10.67)
+      expect(summaryOver.isOverLimit).toBe(true)
+      expect(summaryOver.isNearLimit).toBe(false)
+      expect(summaryOver.remaining).toBe(0)
+      expect(summaryOver.exceeded).toBe(0.67)
+      expect(summaryOver.percent).toBe(100)
     })
   })
 })

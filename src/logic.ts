@@ -417,6 +417,73 @@ export function datesOfMonth(year: number, month: number): Date[] {
  *     > 8.67h: Ban ngày (Normal 8.67, Bonus 0), Ban tối (nếu over > 2 thì Normal += over - 0.5, Bonus += 0.5, ngược lại Normal += over)
  *              (VD: 11.17h -> Normal 10.67, Bonus 0.5)
  */
+export const MAX_ANNUAL_OT_HOURS = 300;
+
+export interface AnnualOtSummary {
+  total: number;
+  h150: number;
+  h200: number;
+  h300: number;
+  max: number;
+  remaining: number;
+  exceeded: number;
+  percent: number;
+  isNearLimit: boolean;
+  isOverLimit: boolean;
+}
+
+/**
+ * Tổng hợp số giờ tăng ca chính (không tính giờ bonus) trong cả 1 năm dương lịch.
+ * Giới hạn tối đa mặc định theo luật là 300 giờ/năm.
+ */
+export function calcAnnualNormalOtHours(
+  months: Record<string, import('./types').MonthData>,
+  year: number,
+  maxHours: number = MAX_ANNUAL_OT_HOURS
+): AnnualOtSummary {
+  let h150 = 0;
+  let h200 = 0;
+  let h300 = 0;
+
+  for (let month = 1; month <= 12; month++) {
+    const key = `${year}-${String(month).padStart(2, '0')}`;
+    const mData = months[key];
+    if (!mData || !mData.ot) continue;
+
+    const dates = datesOfMonth(year, month);
+    for (const d of dates) {
+      const dateIso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const ot = mData.ot[dateIso];
+      if (!ot) continue;
+
+      h150 += splitOvertime(ot[0] || 0, 0).normal;
+      h200 += splitOvertime(ot[1] || 0, 1).normal;
+      h300 += splitOvertime(ot[2] || 0, 2, d.getDay() === 0).normal;
+    }
+  }
+
+  h150 = Math.round(h150 * 100) / 100;
+  h200 = Math.round(h200 * 100) / 100;
+  h300 = Math.round(h300 * 100) / 100;
+  const total = Math.round((h150 + h200 + h300) * 100) / 100;
+  const remaining = Math.round(Math.max(0, maxHours - total) * 100) / 100;
+  const exceeded = Math.round(Math.max(0, total - maxHours) * 100) / 100;
+  const percent = maxHours > 0 ? Math.min(100, Math.round((total / maxHours) * 1000) / 10) : 0;
+
+  return {
+    total,
+    h150,
+    h200,
+    h300,
+    max: maxHours,
+    remaining,
+    exceeded,
+    percent,
+    isNearLimit: total >= maxHours * 0.85 && total <= maxHours,
+    isOverLimit: total > maxHours
+  };
+}
+
 export function splitOvertime(val: number, colIndex: number = 0, isSunday: boolean = false): { normal: number; bonus: number } {
   if (val <= 0) return { normal: 0, bonus: 0 };
 
